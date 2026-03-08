@@ -1,25 +1,27 @@
 # 🌙 Saudi YouTube Activity: Ramadan vs Normal Period
 
-I Analyzed **behavioural differences** in Saudi Arabic YouTube commenting during Ramadan
-compared to a normal January control period — entirely **free** using the YouTube Data API v3.
+Analysing **behavioural differences** in Saudi Arabic YouTube commenting during Ramadan compared to a normal January control period — entirely **free** using the YouTube Data API v3.
 
 ---
 
 ## 📁 Project Structure
 
 ```
-saudi-youtube-ramadan-analysis/
+youtube/
 ├── data/
-│   ├── ramadan_comments.csv      ← raw comments (Ramadan period)
-│   ├── normal_comments.csv       ← raw comments (Normal period)
-│   ├── processed_comments.csv    ← cleaned + temporal/text features
-│   └── engineered_comments.csv  ← final analysis-ready dataset
+│   ├── ramadan_comments.csv      ← 1,478 raw comments (Ramadan period)
+│   ├── normal_comments.csv       ← 1,891 raw comments (Normal period)
+│   ├── processed_comments.csv    ← cleaned + temporal/text features (3,369 rows)
+│   ├── engineered_comments.csv  ← final analysis-ready dataset (30 columns)
+│   ├── hourly_activity.csv       ← comment counts by hour × period
+│   ├── hourly_engagement.csv     ← avg engagement by hour × period
+│   └── late_night_stats.csv      ← late-night summary stats
 │
 ├── scripts/
 │   ├── collect_data.py           ← YouTube API v3 data collection
 │   ├── preprocess.py             ← cleaning + feature extraction
 │   ├── feature_engineering.py   ← derived features + aggregations
-│   └── analysis.py              ← all 6 visualisations
+│   └── analysis.py              ← all visualisations
 │
 ├── visuals/
 │   ├── activity_by_hour.png
@@ -29,8 +31,6 @@ saudi-youtube-ramadan-analysis/
 │   ├── ramadan_vs_normal_activity.png
 │   └── late_night_comparison.png
 │
-├── notebook/
-│   └── analysis.ipynb
 └── README.md
 ```
 
@@ -69,32 +69,48 @@ python scripts/analysis.py
 
 ---
 
-## 🗂️ Dataset Description
+## 🗂️ Dataset
 
-| Period | Dates | Source |
-|--------|-------|--------|
-| **Ramadan** | Feb 18 – Mar 8, 2026 | Saudi Arabic YouTube videos |
-| **Normal**  | Jan 1 – Jan 20, 2026 | Saudi Arabic YouTube videos |
+| Period | Dates collected | Comments | Unique videos |
+|--------|----------------|----------|---------------|
+| **Ramadan** | Feb 24 – Mar 8, 2026 | 1,478 | 45 |
+| **Normal**  | Jan 6 – Jan 20, 2026 | 1,891 | 56 |
+
+> **Note on date ranges:** The collection script uses weekly sub-windows to ensure
+> videos are sampled evenly across all days of each period, avoiding recency bias
+> where only the most recently published videos would be returned.
 
 **Collection strategy:**
-- `search.list` with `regionCode=SA`, `relevanceLanguage=ar` → find Saudi videos
-- `videos.list` → enrich with view/like/comment counts (batch of 50, 1 unit)
-- `commentThreads.list` → pull top-level comments per video (1 unit/page)
+- `search.list` split into 7-day sub-windows per period, with `regionCode=SA` and `relevanceLanguage=ar`, to ensure even weekday coverage
+- `videos.list` enriches each video with view/like/comment counts (batches of 50, 1 unit each)
+- `commentThreads.list` pulls top-level comments per video ordered by time (1 unit/page of 100)
 
-**Features extracted:**
-`hour_of_day`, `day_of_week`, `is_weekend`, `is_late_night`,
-`comment_length_chars`, `word_count`, `emoji_count`, `hashtag_count`,
-`arabic_char_count`, `engagement_score`, `time_block`
+**Features in the engineered dataset (30 columns):**
+
+| Category | Features |
+|----------|----------|
+| Raw | `comment_id`, `video_id`, `date`, `content`, `likeCount`, `replyCount`, `author`, `video_title`, `channel_title`, `video_published`, `video_views`, `video_likes` |
+| Temporal | `hour_of_day`, `day_of_week`, `day_num`, `is_weekend`, `is_late_night` |
+| Text | `comment_length_chars`, `word_count`, `emoji_count`, `hashtag_count`, `arabic_char_count`, `is_arabic` |
+| Engagement | `engagement_score`, `engagement_tier` |
+| Derived | `time_block`, `has_emoji`, `has_hashtag`, `is_long_comment`, `period` |
 
 ---
 
-## 📊 Expected Key Findings
+## 📊 Key Findings
 
 | Metric | Ramadan | Normal |
 |--------|---------|--------|
-| Peak comment hour | ~1–3 AM | ~9–11 PM |
-| Late-night comments (23–04) | Higher % | Lower % |
-| Engagement late-night | Higher | Lower |
+| Total comments | 1,478 | 1,891 |
+| Peak comment hour | **1:00 AM** | **10:00 PM** |
+| Late-night (11PM–4AM) | **30.3%** | **26.2%** |
+| Ramadan uplift | **+4.1 percentage points** | — |
+| Avg engagement score | **2.46** | 1.38 |
+
+- Ramadan activity peaks at **1 AM** vs 10 PM for the normal period — a full 3-hour shift
+- **35.7%** of Ramadan comments fall in the Late Night block (23:00–05:00) vs 30.8% normally
+- The **Evening block (18–22h) shrinks by 7.6pp** during Ramadan — users are offline at Iftar and Tarawih
+- Average engagement per comment is **78% higher** during Ramadan (2.46 vs 1.38)
 
 ---
 
